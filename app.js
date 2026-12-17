@@ -70,13 +70,15 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return base;
       const parsed = JSON.parse(raw);
-      return {
+      const merged = {
         ...base,
         ...parsed,
         roster: Array.isArray(parsed.roster) && parsed.roster.length ? parsed.roster : base.roster,
         prizes: Array.isArray(parsed.prizes) && parsed.prizes.length ? parsed.prizes : base.prizes,
         winners: Array.isArray(parsed.winners) ? parsed.winners : [],
       };
+      if (merged.bgmStyle === "cyber") merged.bgmStyle = "grand";
+      return merged;
     } catch (_) {
       return base;
     }
@@ -195,6 +197,11 @@
     playReveal(isGrand) {
       if (!this.engine) return;
       this.engine.playRevealCelebration(isGrand);
+    },
+    stopReveal() {
+      if (this.engine && this.engine.stopRevealCelebration) {
+        this.engine.stopRevealCelebration();
+      }
     },
     playMorph() {
       if (this.engine) this.engine.playFormationMorph();
@@ -643,7 +650,7 @@
     const bgmBtn = document.getElementById("btn-toggle-bgm");
     if (bgmBtn) {
       bgmBtn.classList.toggle("is-playing", bgmActive);
-      const styleMeta = AudioBridge.engine ? AudioBridge.engine.getStyleMeta(state.bgmStyle) : { short: "史诗燃场" };
+      const styleMeta = AudioBridge.engine ? AudioBridge.engine.getStyleMeta(state.bgmStyle) : { short: "史诗交响" };
       document.getElementById("bgm-pill-label").textContent = bgmActive ? styleMeta.short : "音乐暂停";
     }
     document.querySelectorAll(".bgm-style-btn").forEach((btn) => {
@@ -663,7 +670,7 @@
       const names = AudioBridge.engine.getCustomTrackNames();
       ["bgm", "spin", "reveal"].forEach((slot) => {
         const el = document.getElementById(`audio-name-${slot}`);
-        if (el) el.textContent = names[slot] || "内置合成";
+        if (el) el.textContent = names[slot] || "内置交响";
       });
     }
   }
@@ -848,6 +855,7 @@
   function closeRevealOverlay() {
     if (drawPhase !== "REVEALED") return;
     document.getElementById("reveal-overlay").classList.add("hidden");
+    AudioBridge.stopReveal();
     drawPhase = "IDLE";
     syncHudAndDock();
   }

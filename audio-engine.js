@@ -4,36 +4,45 @@
   const DB_NAME = "shenke_lottery_audio_db";
   const DB_STORE = "tracks";
 
+  const BUILT_IN_AUDIO = {
+    bgm: {
+      epic: "assets/audio/bgm-epic.mp3",
+      grand: "assets/audio/bgm-grand.mp3",
+      festive: "assets/audio/bgm-festive.mp3",
+    },
+    spin: "assets/audio/sfx-spin.mp3",
+    reveal: "assets/audio/sfx-fanfare.mp3",
+  };
+
   const BGM_STYLES = {
     epic: {
-      name: "史诗荣耀",
-      short: "史诗燃场",
+      name: "史诗盛典",
+      short: "史诗交响",
       bpm: 116,
       chords: [
-        [146.83, 220.0, 293.66, 349.23, 440.0], // Dm
-        [116.54, 174.61, 233.08, 293.66, 349.23], // Bb
-        [174.61, 261.63, 349.23, 440.0, 523.25], // F
-        [130.81, 196.0, 261.63, 329.63, 392.0], // C
+        [146.83, 220.0, 293.66, 349.23, 440.0],
+        [116.54, 174.61, 233.08, 293.66, 349.23],
+        [174.61, 261.63, 349.23, 440.0, 523.25],
+        [130.81, 196.0, 261.63, 329.63, 392.0],
       ],
       arpOffsets: [0, 2, 4, 2, 1, 3, 4, 2],
     },
-    cyber: {
-      name: "科创电音",
-      short: "科创电音",
+    grand: {
+      name: "豪迈启航",
+      short: "凯旋管弦",
       bpm: 124,
       chords: [
-        [110.0, 220.0, 261.63, 329.63, 392.0], // Am7
-        [87.31, 174.61, 220.0, 261.63, 329.63], // Fmaj7
-        [130.81, 261.63, 329.63, 392.0, 493.88], // Cmaj7
-        [98.0, 196.0, 246.94, 293.66, 392.0], // G
+        [110.0, 220.0, 261.63, 329.63, 392.0],
+        [87.31, 174.61, 220.0, 261.63, 329.63],
+        [130.81, 261.63, 329.63, 392.0, 493.88],
+        [98.0, 196.0, 246.94, 293.66, 392.0],
       ],
       arpOffsets: [0, 1, 2, 4, 2, 3, 1, 4],
     },
     festive: {
-      name: "喜庆国风",
-      short: "喜庆国风",
+      name: "盛世欢腾",
+      short: "喜庆交响",
       bpm: 132,
-      // 宫调五声音阶欢腾旋律 C-D-E-G-A-C
       melody: [
         523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
         523.25, 587.33, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25,
@@ -118,7 +127,7 @@
     },
   };
 
-  /* ======================== 主音频引擎 ======================== */
+  /* ======================== 交响乐 + 特效音双引擎 ======================== */
   const GalaAudio = {
     ctx: null,
     masterGain: null,
@@ -146,13 +155,73 @@
     spinTimer: null,
     spinIntensity: 0.2,
     spinTickStep: 0,
+    duckLevel: 1,
     duckRestoreTimer: null,
+
+    builtinBgmCache: {},
+    builtinSpinEl: null,
+    builtinRevealEl: null,
+    activeFadeTimers: new WeakMap(),
 
     customElements: { bgm: null, spin: null, reveal: null },
     customNames: { bgm: "", spin: "", reveal: "" },
     customUrls: { bgm: "", spin: "", reveal: "" },
 
+    _initBuiltInAudio() {
+      if (!this.builtinSpinEl) {
+        this.builtinSpinEl = new Audio(BUILT_IN_AUDIO.spin);
+        this.builtinSpinEl.loop = true;
+        this.builtinSpinEl.preload = "auto";
+      }
+      if (!this.builtinRevealEl) {
+        this.builtinRevealEl = new Audio(BUILT_IN_AUDIO.reveal);
+        this.builtinRevealEl.loop = false;
+        this.builtinRevealEl.preload = "auto";
+      }
+      this._getBuiltinBgmEl(this.config.bgmStyle);
+    },
+
+    _getBuiltinBgmEl(styleKey) {
+      const key = BGM_STYLES[styleKey] ? styleKey : "epic";
+      if (!this.builtinBgmCache[key]) {
+        const el = new Audio(BUILT_IN_AUDIO.bgm[key]);
+        el.loop = true;
+        el.preload = "auto";
+        this.builtinBgmCache[key] = el;
+      }
+      return this.builtinBgmCache[key];
+    },
+
+    _fadeElementTo(el, targetVol, durationMs, onDone) {
+      if (!el) return;
+      const prevTimer = this.activeFadeTimers.get(el);
+      if (prevTimer) clearInterval(prevTimer);
+
+      const clampedTarget = Math.max(0, Math.min(1, targetVol));
+      if (durationMs <= 20) {
+        el.volume = clampedTarget;
+        if (onDone) onDone();
+        return;
+      }
+
+      const startVol = el.volume;
+      const steps = Math.max(1, Math.round(durationMs / 25));
+      let cur = 0;
+      const timer = setInterval(() => {
+        cur += 1;
+        const t = Math.min(1, cur / steps);
+        el.volume = Math.max(0, Math.min(1, startVol + (clampedTarget - startVol) * t));
+        if (cur >= steps) {
+          clearInterval(timer);
+          this.activeFadeTimers.delete(el);
+          if (onDone) onDone();
+        }
+      }, 25);
+      this.activeFadeTimers.set(el, timer);
+    },
+
     async initCustomTracks() {
+      this._initBuiltInAudio();
       try {
         const rows = await TrackStore.getAll();
         rows.forEach((row) => {
@@ -160,9 +229,7 @@
             this._mountCustomBlob(row.slot, row.name, row.blob);
           }
         });
-      } catch (_) {
-        // 无痕模式或不支持 IndexedDB 时静默跳过
-      }
+      } catch (_) {}
     },
 
     _mountCustomBlob(slot, name, blob) {
@@ -174,7 +241,7 @@
       this.customUrls[slot] = url;
       this.customElements[slot] = audio;
       this.customNames[slot] = name;
-      this._syncCustomVolumes();
+      this._syncElementVolumes();
     },
 
     async setCustomTrack(slot, file) {
@@ -246,7 +313,7 @@
         this.reverbSend.gain.value = 0.34;
 
         this.bgmDuck = this.ctx.createGain();
-        this.bgmDuck.gain.value = 1;
+        this.bgmDuck.gain.value = this.duckLevel;
 
         this.bgmBus = this.ctx.createGain();
         this.bgmBus.gain.value = this.config.bgmEnabled ? this.config.bgmVolume : 0;
@@ -273,63 +340,106 @@
     configure(partial) {
       const prevStyle = this.config.bgmStyle;
       Object.assign(this.config, partial);
+      if (!BGM_STYLES[this.config.bgmStyle]) {
+        this.config.bgmStyle = "epic";
+      }
       if (this.ctx) {
         const now = this.ctx.currentTime;
         this.masterGain.gain.setTargetAtTime(this.config.masterEnabled ? 0.92 : 0, now, 0.03);
         this.bgmBus.gain.setTargetAtTime(this.config.bgmEnabled ? this.config.bgmVolume : 0, now, 0.04);
         this.sfxBus.gain.setTargetAtTime(this.config.sfxVolume, now, 0.03);
       }
-      this._syncCustomVolumes();
+      this._syncElementVolumes();
       if (prevStyle !== this.config.bgmStyle && this.bgmPlaying && !this.customElements.bgm) {
         this.stopBgm();
         this.startBgm();
       }
     },
 
-    _syncCustomVolumes() {
-      const master = this.config.masterEnabled ? 1 : 0;
-      const duck = this.bgmDuck ? this.bgmDuck.gain.value : 1;
-      if (this.customElements.bgm) {
-        this.customElements.bgm.volume = Math.max(0, Math.min(1, master * (this.config.bgmEnabled ? this.config.bgmVolume : 0) * duck));
+    _targetBgmVol() {
+      if (!this.config.masterEnabled || !this.config.bgmEnabled) return 0;
+      return Math.max(0, Math.min(1, this.config.bgmVolume * this.duckLevel));
+    },
+
+    _targetSfxVol() {
+      if (!this.config.masterEnabled) return 0;
+      return Math.max(0, Math.min(1, this.config.sfxVolume));
+    },
+
+    _syncElementVolumes() {
+      const bv = this._targetBgmVol();
+      const sv = this._targetSfxVol();
+      if (this.customElements.bgm) this.customElements.bgm.volume = bv;
+      if (this.customElements.spin) this.customElements.spin.volume = sv;
+      if (this.customElements.reveal) this.customElements.reveal.volume = sv;
+
+      Object.values(this.builtinBgmCache).forEach((el) => {
+        if (!el.paused) el.volume = bv;
+      });
+      if (this.builtinSpinEl && !this.builtinSpinEl.paused) {
+        this.builtinSpinEl.volume = sv;
       }
-      if (this.customElements.spin) {
-        this.customElements.spin.volume = Math.max(0, Math.min(1, master * this.config.sfxVolume));
-      }
-      if (this.customElements.reveal) {
-        this.customElements.reveal.volume = Math.max(0, Math.min(1, master * this.config.sfxVolume));
+      if (this.builtinRevealEl && !this.builtinRevealEl.paused) {
+        this.builtinRevealEl.volume = sv;
       }
     },
 
-    setDuck(target, timeConstant = 0.08) {
+    setDuck(target, durationMs = 280) {
+      this.duckLevel = Math.max(0, Math.min(1, target));
       if (this.ctx && this.bgmDuck) {
-        this.bgmDuck.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
+        this.bgmDuck.gain.setTargetAtTime(this.duckLevel, this.ctx.currentTime, Math.max(0.03, durationMs / 1000 / 3));
       }
-      if (this.customElements.bgm) {
-        const master = this.config.masterEnabled && this.config.bgmEnabled ? this.config.bgmVolume : 0;
-        this.customElements.bgm.volume = Math.max(0, Math.min(1, master * target));
+      const bv = this._targetBgmVol();
+      if (this.customElements.bgm && !this.customElements.bgm.paused) {
+        this._fadeElementTo(this.customElements.bgm, bv, durationMs);
+      }
+      const activeBuiltin = this._getBuiltinBgmEl(this.config.bgmStyle);
+      if (activeBuiltin && !activeBuiltin.paused) {
+        this._fadeElementTo(activeBuiltin, bv, durationMs);
       }
     },
 
     unlockAndPlayIfWanted() {
       this.ensureContext();
+      this._initBuiltInAudio();
       if (this.config.masterEnabled && this.config.bgmEnabled && !this.bgmPlaying) {
         this.startBgm();
       }
     },
 
-    /* ======================== 暖场 BGM 调度 ======================== */
+    /* ======================== 磅礴交响暖场 BGM ======================== */
     startBgm() {
       if (!this.config.masterEnabled || !this.config.bgmEnabled) return;
       this.ensureContext();
+      this._initBuiltInAudio();
       if (this.bgmPlaying) return;
       this.bgmPlaying = true;
 
+      const targetVol = this._targetBgmVol();
       if (this.customElements.bgm) {
-        this._syncCustomVolumes();
-        this.customElements.bgm.play().catch(() => {});
+        this.customElements.bgm.volume = 0;
+        this.customElements.bgm.play().then(() => {
+          this._fadeElementTo(this.customElements.bgm, targetVol, 500);
+        }).catch(() => {});
         return;
       }
 
+      const builtinEl = this._getBuiltinBgmEl(this.config.bgmStyle);
+      if (builtinEl) {
+        builtinEl.volume = 0;
+        builtinEl.play().then(() => {
+          this._fadeElementTo(builtinEl, this._targetBgmVol(), 550);
+        }).catch(() => {
+          // 若网络/离线阻塞了 MP3 播放，回退至内置合成管弦
+          this._startSynthBgmLoop();
+        });
+        return;
+      }
+
+      this._startSynthBgmLoop();
+    },
+
+    _startSynthBgmLoop() {
       this.stepIdx = 0;
       this.nextStepTime = this.ctx.currentTime + 0.06;
       this.bgmTimer = setInterval(() => this._scheduleBgmSteps(), 60);
@@ -344,6 +454,9 @@
       if (this.customElements.bgm) {
         this.customElements.bgm.pause();
       }
+      Object.values(this.builtinBgmCache).forEach((el) => {
+        el.pause();
+      });
     },
 
     _scheduleBgmSteps() {
@@ -363,7 +476,7 @@
       const bar = Math.floor(step / 8) % 4;
       const beatInBar = step % 8;
 
-      if (styleKey === "epic") {
+      if (styleKey === "epic" || styleKey === "grand") {
         const chord = style.chords[bar];
         if (beatInBar === 0) {
           this._playPadChord(chord, t, dur * 7.8, 0.09);
@@ -377,20 +490,7 @@
         if (beatInBar % 2 === 0) {
           this._playKick(t, 0.24, 95, 42);
         }
-      } else if (styleKey === "cyber") {
-        const chord = style.chords[bar];
-        if (beatInBar === 0) {
-          this._playPadChord(chord.slice(0, 4), t, dur * 7.5, 0.065);
-        }
-        if (beatInBar % 2 === 0) {
-          this._playKick(t, 0.32, 125, 44);
-        } else {
-          this._playHiHat(t, 0.05);
-        }
-        const arpFreq = chord[style.arpOffsets[beatInBar] % chord.length] * (beatInBar >= 6 ? 2 : 1);
-        this._playPluck(arpFreq, t, dur * 0.72, 0.085, "triangle", 3200);
       } else {
-        // 喜庆国风 · 五声音阶欢腾
         const bass = style.bassRoots[Math.floor(step / 4) % style.bassRoots.length];
         if (beatInBar % 2 === 0) {
           this._playKick(t, 0.26, 110, 48);
@@ -400,9 +500,6 @@
         }
         const melFreq = style.melody[step % style.melody.length];
         this._playPluck(melFreq, t, dur * 1.25, 0.1, "sine", 4200);
-        if (beatInBar === 0) {
-          this._playPluck(melFreq * 2, t, dur * 2.2, 0.045, "triangle", 5200);
-        }
       }
     },
 
@@ -466,40 +563,6 @@
 
     _playTaiko(t, vol) {
       this._playKick(t, vol, 128, 38);
-      if (!this.noiseBuf) return;
-      const ctx = this.ctx;
-      const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuf;
-      const bp = ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime(280, t);
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(vol * 0.45, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-      src.connect(bp);
-      bp.connect(gain);
-      gain.connect(this.bgmBus);
-      gain.connect(this.reverbSend);
-      src.start(t);
-      src.stop(t + 0.18);
-    },
-
-    _playHiHat(t, vol) {
-      if (!this.noiseBuf) return;
-      const ctx = this.ctx;
-      const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuf;
-      const hp = ctx.createBiquadFilter();
-      hp.type = "highpass";
-      hp.frequency.setValueAtTime(7200, t);
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(vol, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-      src.connect(hp);
-      hp.connect(gain);
-      gain.connect(this.bgmBus);
-      src.start(t);
-      src.stop(t + 0.05);
     },
 
     _playWoodblock(t, vol) {
@@ -521,97 +584,69 @@
     startSpinLoop() {
       if (!this.config.masterEnabled) return;
       this.ensureContext();
-      this.setDuck(0.18, 0.12);
+      this._initBuiltInAudio();
+      this.setDuck(0.08, 220);
       if (this.duckRestoreTimer) {
         clearTimeout(this.duckRestoreTimer);
         this.duckRestoreTimer = null;
       }
 
-      if (this.customElements.spin) {
-        this._syncCustomVolumes();
-        this.customElements.spin.currentTime = 0;
-        this.customElements.spin.play().catch(() => {});
-        return;
+      const spinEl = this.customElements.spin || this.builtinSpinEl;
+      if (spinEl) {
+        spinEl.volume = this._targetSfxVol();
+        spinEl.currentTime = 0;
+        spinEl.play().catch(() => {});
       }
 
-      this.stopSpinLoop(true);
+      // 叠加高频脉冲反馈随转速变化
+      this.stopSpinLoop(true, true);
       this.spinIntensity = 0.25;
       this.spinTickStep = 0;
       const tick = () => {
         if (!this.spinTimer) return;
-        this._playSpinDrumAndShimmer(this.spinIntensity, this.spinTickStep++);
-        const delayMs = Math.round(135 - this.spinIntensity * 72);
-        this.spinTimer = setTimeout(tick, Math.max(55, delayMs));
+        this._playSpinShimmerTick(this.spinIntensity, this.spinTickStep++);
+        const delayMs = Math.round(145 - this.spinIntensity * 72);
+        this.spinTimer = setTimeout(tick, Math.max(60, delayMs));
       };
-      this.spinTimer = setTimeout(tick, 20);
+      this.spinTimer = setTimeout(tick, 30);
     },
 
     setSpinIntensity(intensity) {
       this.spinIntensity = Math.max(0, Math.min(1, intensity));
     },
 
-    stopSpinLoop(keepDuck = false) {
+    stopSpinLoop(keepDuck = false, keepSpinMp3 = false) {
       if (this.spinTimer) {
         clearTimeout(this.spinTimer);
         this.spinTimer = null;
       }
-      if (this.customElements.spin) {
-        this.customElements.spin.pause();
+      if (!keepSpinMp3) {
+        if (this.customElements.spin && !this.customElements.spin.paused) {
+          this._fadeElementTo(this.customElements.spin, 0, 180, () => this.customElements.spin.pause());
+        }
+        if (this.builtinSpinEl && !this.builtinSpinEl.paused) {
+          this._fadeElementTo(this.builtinSpinEl, 0, 180, () => this.builtinSpinEl.pause());
+        }
       }
       if (!keepDuck) {
-        this.setDuck(1, 0.45);
+        this.setDuck(1, 700);
       }
     },
 
-    _playSpinDrumAndShimmer(intensity, step) {
+    _playSpinShimmerTick(intensity, step) {
       const ctx = this.ctx;
       if (!ctx || !this.config.masterEnabled) return;
       const t = ctx.currentTime;
-
-      // 高频数字脉冲
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(520 + intensity * 460 + (step % 4) * 35, t);
-      gain.gain.setValueAtTime(0.055 + intensity * 0.045, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      osc.frequency.setValueAtTime(580 + intensity * 440 + (step % 4) * 40, t);
+      gain.gain.setValueAtTime(0.025 + intensity * 0.025, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
       osc.connect(gain);
       gain.connect(this.sfxBus);
       osc.start(t);
-      osc.stop(t + 0.055);
-
-      // 军鼓滚奏张力
-      if (this.noiseBuf) {
-        const src = ctx.createBufferSource();
-        src.buffer = this.noiseBuf;
-        const bp = ctx.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.setValueAtTime(1400 + intensity * 900, t);
-        const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.04 + intensity * 0.07, t);
-        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-        src.connect(bp);
-        bp.connect(ng);
-        ng.connect(this.sfxBus);
-        ng.connect(this.reverbSend);
-        src.start(t);
-        src.stop(t + 0.065);
-      }
-
-      // 每 4 拍补一个心跳低音
-      if (step % 4 === 0) {
-        const sub = ctx.createOscillator();
-        const sg = ctx.createGain();
-        sub.type = "sine";
-        sub.frequency.setValueAtTime(105, t);
-        sub.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-        sg.gain.setValueAtTime(0.18 + intensity * 0.12, t);
-        sg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-        sub.connect(sg);
-        sg.connect(this.sfxBus);
-        sub.start(t);
-        sub.stop(t + 0.15);
-      }
+      osc.stop(t + 0.048);
     },
 
     playStopImpact() {
@@ -620,25 +655,23 @@
       if (!ctx) return;
       const t = ctx.currentTime;
 
-      // 电影级低频冲击重音
       const sub = ctx.createOscillator();
       const sg = ctx.createGain();
       sub.type = "sine";
-      sub.frequency.setValueAtTime(135, t);
-      sub.frequency.exponentialRampToValueAtTime(32, t + 0.45);
-      sg.gain.setValueAtTime(0.45, t);
-      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      sub.frequency.setValueAtTime(140, t);
+      sub.frequency.exponentialRampToValueAtTime(32, t + 0.48);
+      sg.gain.setValueAtTime(0.46, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
       sub.connect(sg);
       sg.connect(this.sfxBus);
       sub.start(t);
-      sub.stop(t + 0.58);
+      sub.stop(t + 0.6);
 
-      // 金属高频清脆锁定音
       const chime = ctx.createOscillator();
       const cg = ctx.createGain();
       chime.type = "triangle";
       chime.frequency.setValueAtTime(1046.5, t);
-      cg.gain.setValueAtTime(0.16, t);
+      cg.gain.setValueAtTime(0.15, t);
       cg.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
       chime.connect(cg);
       cg.connect(this.sfxBus);
@@ -647,74 +680,59 @@
       chime.stop(t + 0.4);
     },
 
-    playRevealCelebration(isGrandPrize = false) {
+    playRevealCelebration() {
       if (!this.config.masterEnabled) return;
       const ctx = this.ensureContext();
-      if (!ctx) return;
+      this._initBuiltInAudio();
 
-      this.setDuck(0.1, 0.08);
+      this.setDuck(0.05, 160);
       if (this.duckRestoreTimer) clearTimeout(this.duckRestoreTimer);
       this.duckRestoreTimer = setTimeout(() => {
-        this.setDuck(1, 0.85);
-      }, 3600);
+        this.setDuck(1, 1400);
+      }, 9000);
 
-      if (this.customElements.reveal) {
-        this._syncCustomVolumes();
-        this.customElements.reveal.currentTime = 0;
-        this.customElements.reveal.play().catch(() => {});
-        this._playFireworksAndApplause(ctx, ctx.currentTime);
-        return;
+      const revealEl = this.customElements.reveal || this.builtinRevealEl;
+      if (revealEl) {
+        revealEl.volume = this._targetSfxVol();
+        revealEl.currentTime = 0;
+        revealEl.play().catch(() => {});
       }
 
-      const t = ctx.currentTime;
-      const notes = isGrandPrize
-        ? [523.25, 659.25, 783.99, 1046.5, 1174.66, 1318.51, 1567.98]
-        : [523.25, 659.25, 783.99, 1046.5, 1318.51];
+      if (ctx) {
+        this._playFireworksAndApplause(ctx, ctx.currentTime);
+      }
+    },
 
-      // 荣耀铜管 + 亮铃号角
-      notes.forEach((freq, idx) => {
-        const start = t + idx * 0.085;
-        const hold = idx === notes.length - 1 ? 1.45 : 0.65;
-        ["sawtooth", "triangle"].forEach((wave, wIdx) => {
-          const osc = ctx.createOscillator();
-          const filter = ctx.createBiquadFilter();
-          const gain = ctx.createGain();
-          osc.type = wave;
-          osc.frequency.setValueAtTime(freq * (wIdx === 0 ? 1 : 0.5), start);
-          filter.type = "lowpass";
-          filter.frequency.setValueAtTime(3400, start);
-          gain.gain.setValueAtTime(0.001, start);
-          gain.gain.linearRampToValueAtTime(wIdx === 0 ? 0.14 : 0.1, start + 0.025);
-          gain.gain.exponentialRampToValueAtTime(0.001, start + hold);
-          osc.connect(filter);
-          filter.connect(gain);
-          gain.connect(this.sfxBus);
-          gain.connect(this.reverbSend);
-          osc.start(start);
-          osc.stop(start + hold + 0.04);
-        });
-      });
-
-      this._playFireworksAndApplause(ctx, t);
+    stopRevealCelebration() {
+      if (this.duckRestoreTimer) {
+        clearTimeout(this.duckRestoreTimer);
+        this.duckRestoreTimer = null;
+      }
+      if (this.customElements.reveal && !this.customElements.reveal.paused) {
+        this._fadeElementTo(this.customElements.reveal, 0, 420, () => this.customElements.reveal.pause());
+      }
+      if (this.builtinRevealEl && !this.builtinRevealEl.paused) {
+        this._fadeElementTo(this.builtinRevealEl, 0, 420, () => this.builtinRevealEl.pause());
+      }
+      this.setDuck(1, 800);
     },
 
     _playFireworksAndApplause(ctx, t) {
       if (!this.noiseBuf) return;
 
-      // 3 发错落礼炮爆裂声
-      [0.08, 0.42, 0.78].forEach((offset) => {
+      [0.08, 0.48, 0.92].forEach((offset) => {
         const ft = t + offset;
         const pop = ctx.createOscillator();
         const pg = ctx.createGain();
         pop.type = "sine";
-        pop.frequency.setValueAtTime(170, ft);
-        pop.frequency.exponentialRampToValueAtTime(38, ft + 0.22);
+        pop.frequency.setValueAtTime(175, ft);
+        pop.frequency.exponentialRampToValueAtTime(36, ft + 0.24);
         pg.gain.setValueAtTime(0.28, ft);
-        pg.gain.exponentialRampToValueAtTime(0.001, ft + 0.24);
+        pg.gain.exponentialRampToValueAtTime(0.001, ft + 0.26);
         pop.connect(pg);
         pg.connect(this.sfxBus);
         pop.start(ft);
-        pop.stop(ft + 0.25);
+        pop.stop(ft + 0.28);
 
         const crackle = ctx.createBufferSource();
         crackle.buffer = this.noiseBuf;
@@ -722,7 +740,7 @@
         hp.type = "highpass";
         hp.frequency.setValueAtTime(2400, ft);
         const cg = ctx.createGain();
-        cg.gain.setValueAtTime(0.16, ft);
+        cg.gain.setValueAtTime(0.15, ft);
         cg.gain.exponentialRampToValueAtTime(0.001, ft + 0.55);
         crackle.connect(hp);
         hp.connect(cg);
@@ -732,23 +750,22 @@
         crackle.stop(ft + 0.58);
       });
 
-      // 全场热烈掌声与欢呼声浪
       const crowd = ctx.createBufferSource();
       crowd.buffer = this.noiseBuf;
       const bp = ctx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.frequency.setValueAtTime(1150, t + 0.25);
+      bp.frequency.setValueAtTime(1150, t + 0.28);
       bp.Q.value = 0.7;
       const cg = ctx.createGain();
-      cg.gain.setValueAtTime(0.001, t + 0.22);
-      cg.gain.linearRampToValueAtTime(0.18, t + 0.65);
-      cg.gain.exponentialRampToValueAtTime(0.001, t + 2.45);
+      cg.gain.setValueAtTime(0.001, t + 0.25);
+      cg.gain.linearRampToValueAtTime(0.17, t + 0.75);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 2.8);
       crowd.connect(bp);
       bp.connect(cg);
       cg.connect(this.sfxBus);
       cg.connect(this.reverbSend);
-      crowd.start(t + 0.22);
-      crowd.stop(t + 2.5);
+      crowd.start(t + 0.25);
+      crowd.stop(t + 2.85);
     },
 
     playFormationMorph() {
@@ -812,8 +829,8 @@
       setTimeout(() => {
         this.stopSpinLoop(true);
         this.playStopImpact();
-        setTimeout(() => this.setDuck(1, 0.5), 400);
-      }, 1500);
+        setTimeout(() => this.setDuck(1, 600), 500);
+      }, 2400);
     },
   };
 

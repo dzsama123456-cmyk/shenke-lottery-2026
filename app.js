@@ -52,6 +52,10 @@
       eventSubtitle: "新申力量 · 科创未来 · 专注制药质控",
       formation: "sphere",
       soundEnabled: true,
+      bgmEnabled: true,
+      bgmStyle: "epic",
+      bgmVolume: 0.65,
+      sfxVolume: 0.85,
       noRepeat: true,
       roster: buildDefaultRoster(),
       prizes: DEFAULT_PRIZES.map((p) => ({ ...p })),
@@ -155,53 +159,51 @@
     return copy.slice(0, limit);
   }
 
-  /* ======================== Web Audio 合成音效 ======================== */
-  const AudioEngine = {
-    ctx: null,
-    ensure() {
-      if (!state.soundEnabled) return null;
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return null;
-      if (!this.ctx) this.ctx = new Ctx();
-      if (this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => {});
-      }
-      return this.ctx;
+  /* ======================== 音频桥接（对接 window.GalaAudio） ======================== */
+  const AudioBridge = {
+    get engine() {
+      return window.GalaAudio || null;
     },
-    playTick(pitchBoost = 0) {
-      const ctx = this.ensure();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(520 + pitchBoost * 240, now);
-      gain.gain.setValueAtTime(0.035, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.05);
-    },
-    playFanfare() {
-      const ctx = this.ensure();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-      const notes = [523.25, 659.25, 783.99, 1046.5, 1174.66];
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = idx === notes.length - 1 ? "sine" : "triangle";
-        const t = now + idx * 0.075;
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.001, t);
-        gain.gain.linearRampToValueAtTime(0.09, t + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.75);
+    syncConfig() {
+      if (!this.engine) return;
+      this.engine.configure({
+        masterEnabled: state.soundEnabled,
+        bgmEnabled: state.bgmEnabled,
+        bgmStyle: state.bgmStyle,
+        bgmVolume: state.bgmVolume,
+        sfxVolume: state.sfxVolume,
       });
+    },
+    unlock() {
+      if (!this.engine) return;
+      this.syncConfig();
+      this.engine.unlockAndPlayIfWanted();
+    },
+    startSpin() {
+      if (!this.engine) return;
+      this.syncConfig();
+      this.engine.startSpinLoop();
+    },
+    setSpinIntensity(v) {
+      if (this.engine) this.engine.setSpinIntensity(v);
+    },
+    stopSpinAndImpact() {
+      if (!this.engine) return;
+      this.engine.stopSpinLoop(true);
+      this.engine.playStopImpact();
+    },
+    playReveal(isGrand) {
+      if (!this.engine) return;
+      this.engine.playRevealCelebration(isGrand);
+    },
+    playMorph() {
+      if (this.engine) this.engine.playFormationMorph();
+    },
+    playUi() {
+      if (this.engine) this.engine.playUiSwitch();
+    },
+    playAbsent() {
+      if (this.engine) this.engine.playAbsentTone();
     },
   };
 
@@ -545,7 +547,7 @@
           if (this.items[this.highlightIdx]) {
             this.items[this.highlightIdx].el.classList.add("is-picked");
           }
-          AudioEngine.playTick(speedFactor);
+          AudioBridge.setSpinIntensity(speedFactor);
         }
       } else if (drawPhase === "STOPPING") {
         this.velY *= Math.pow(0.06, dt);
@@ -636,6 +638,34 @@
 
     document.getElementById("icon-sound-on").classList.toggle("hidden", !state.soundEnabled);
     document.getElementById("icon-sound-off").classList.toggle("hidden", state.soundEnabled);
+
+    const bgmActive = state.soundEnabled && state.bgmEnabled;
+    const bgmBtn = document.getElementById("btn-toggle-bgm");
+    if (bgmBtn) {
+      bgmBtn.classList.toggle("is-playing", bgmActive);
+      const styleMeta = AudioBridge.engine ? AudioBridge.engine.getStyleMeta(state.bgmStyle) : { short: "史诗燃场" };
+      document.getElementById("bgm-pill-label").textContent = bgmActive ? styleMeta.short : "音乐暂停";
+    }
+    document.querySelectorAll(".bgm-style-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.bgmStyle === state.bgmStyle);
+    });
+    const bgmSlider = document.getElementById("slider-bgm-vol");
+    const sfxSlider = document.getElementById("slider-sfx-vol");
+    if (bgmSlider) {
+      bgmSlider.value = String(Math.round(state.bgmVolume * 100));
+      document.getElementById("val-bgm-vol").textContent = `${bgmSlider.value}%`;
+    }
+    if (sfxSlider) {
+      sfxSlider.value = String(Math.round(state.sfxVolume * 100));
+      document.getElementById("val-sfx-vol").textContent = `${sfxSlider.value}%`;
+    }
+    if (AudioBridge.engine) {
+      const names = AudioBridge.engine.getCustomTrackNames();
+      ["bgm", "spin", "reveal"].forEach((slot) => {
+        const el = document.getElementById(`audio-name-${slot}`);
+        if (el) el.textContent = names[slot] || "内置合成";
+      });
+    }
   }
 
   function syncHudAndDock() {
@@ -771,7 +801,7 @@
       showToast("候选池已空，请先导入名单或关闭多轮去重");
       return;
     }
-    AudioEngine.ensure();
+    AudioBridge.startSpin();
     drawPhase = "SPINNING";
     syncHudAndDock();
   }
@@ -779,6 +809,7 @@
   function stopAndReveal() {
     if (drawPhase !== "SPINNING") return;
     drawPhase = "STOPPING";
+    AudioBridge.stopSpinAndImpact();
     syncHudAndDock();
 
     const waitMs = reducedMotion ? 80 : 720;
@@ -807,8 +838,10 @@
       syncHudAndDock();
       renderWinnersDrawer();
       renderRevealOverlay(prize, currentRoundWinners);
-      AudioEngine.playFanfare();
+      const isGrand = /特等|一等|终极|锦鲤/.test(prize.name) || prize.total <= 2;
+      AudioBridge.playReveal(isGrand);
       Fireworks.burst();
+      setTimeout(() => Fireworks.burst(), 650);
     }, waitMs);
   }
 
@@ -828,6 +861,7 @@
     syncHudAndDock();
     renderWinnersDrawer();
     renderRevealOverlay(getSelectedPrize(), currentRoundWinners);
+    AudioBridge.playAbsent();
     showToast(`${target.name} 已作废，已自动释放 1 个名额用于补抽`);
   }
 
@@ -948,16 +982,98 @@
         state.formation = tab.dataset.formation;
         saveState();
         Stage3D.setFormation(state.formation);
+        AudioBridge.playMorph();
         syncThemeAndTitles();
       });
+    });
+
+    document.getElementById("btn-toggle-bgm").addEventListener("click", () => {
+      if (!state.soundEnabled) state.soundEnabled = true;
+      state.bgmEnabled = !state.bgmEnabled;
+      saveState();
+      AudioBridge.syncConfig();
+      if (AudioBridge.engine) {
+        if (state.bgmEnabled) AudioBridge.engine.startBgm();
+        else AudioBridge.engine.stopBgm();
+      }
+      syncThemeAndTitles();
+      showToast(state.bgmEnabled ? "背景音乐已开启" : "背景音乐已暂停");
     });
 
     document.getElementById("btn-toggle-sound").addEventListener("click", () => {
       state.soundEnabled = !state.soundEnabled;
       saveState();
+      AudioBridge.syncConfig();
+      if (AudioBridge.engine) {
+        if (state.soundEnabled && state.bgmEnabled) AudioBridge.engine.startBgm();
+        else if (!state.soundEnabled) AudioBridge.engine.stopBgm();
+      }
       syncThemeAndTitles();
-      showToast(state.soundEnabled ? "音效已开启" : "已静音");
+      showToast(state.soundEnabled ? "总音量已开启" : "已全部静音");
     });
+
+    document.querySelectorAll(".bgm-style-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.bgmStyle = btn.dataset.bgmStyle;
+        if (!state.soundEnabled) state.soundEnabled = true;
+        state.bgmEnabled = true;
+        saveState();
+        AudioBridge.syncConfig();
+        if (AudioBridge.engine) AudioBridge.engine.startBgm();
+        AudioBridge.playUi();
+        syncThemeAndTitles();
+      });
+    });
+
+    document.getElementById("slider-bgm-vol").addEventListener("input", (e) => {
+      state.bgmVolume = Number(e.target.value) / 100;
+      saveState();
+      AudioBridge.syncConfig();
+      document.getElementById("val-bgm-vol").textContent = `${e.target.value}%`;
+    });
+
+    document.getElementById("slider-sfx-vol").addEventListener("input", (e) => {
+      state.sfxVolume = Number(e.target.value) / 100;
+      saveState();
+      AudioBridge.syncConfig();
+      document.getElementById("val-sfx-vol").textContent = `${e.target.value}%`;
+    });
+
+    document.getElementById("btn-preview-spin").addEventListener("click", () => {
+      if (AudioBridge.engine) AudioBridge.engine.previewSpin();
+    });
+
+    document.getElementById("btn-preview-reveal").addEventListener("click", () => {
+      AudioBridge.playReveal(true);
+      Fireworks.burst();
+    });
+
+    document.querySelectorAll("[data-audio-slot]").forEach((input) => {
+      input.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !AudioBridge.engine) return;
+        await AudioBridge.engine.setCustomTrack(input.dataset.audioSlot, file);
+        syncThemeAndTitles();
+        showToast(`已载入本地音频：${file.name}`);
+        e.target.value = "";
+      });
+    });
+
+    document.getElementById("btn-clear-custom-audio").addEventListener("click", async () => {
+      if (!AudioBridge.engine) return;
+      await AudioBridge.engine.clearAllCustomTracks();
+      syncThemeAndTitles();
+      showToast("已恢复全部默认内置音效");
+    });
+
+    // 首次点击或按键自动激活微信/浏览器音频上下文并播放暖场 BGM
+    const unlockOnce = () => {
+      AudioBridge.unlock();
+      window.removeEventListener("pointerdown", unlockOnce);
+      window.removeEventListener("keydown", unlockOnce);
+    };
+    window.addEventListener("pointerdown", unlockOnce, { passive: true });
+    window.addEventListener("keydown", unlockOnce);
 
     const toggleClean = () => {
       document.body.classList.toggle("clean-mode");
@@ -1114,10 +1230,14 @@
     requestAnimationFrame(loop);
   }
 
-  function bootstrap() {
+  async function bootstrap() {
     Backdrop.init();
     Fireworks.init();
     Stage3D.init();
+    if (AudioBridge.engine) {
+      await AudioBridge.engine.initCustomTracks();
+      AudioBridge.syncConfig();
+    }
     syncThemeAndTitles();
     syncHudAndDock();
     bindEvents();

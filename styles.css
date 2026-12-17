@@ -415,6 +415,36 @@ textarea:focus-visible {
   place-items: center;
 }
 
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+
+.eq-bars i {
+  display: block;
+  width: 2.5px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--accent-primary);
+}
+
+.bgm-pill.is-playing .eq-bars i:nth-child(1) {
+  animation: eqPulse 0.75s ease-in-out infinite;
+}
+.bgm-pill.is-playing .eq-bars i:nth-child(2) {
+  animation: eqPulse 0.75s ease-in-out 0.2s infinite;
+}
+.bgm-pill.is-playing .eq-bars i:nth-child(3) {
+  animation: eqPulse 0.75s ease-in-out 0.4s infinite;
+}
+
+@keyframes eqPulse {
+  0%, 100% { height: 4px; }
+  50% { height: 13px; }
+}
+
 /* 底部主控台 */
 .stage-dock {
   position: fixed;
@@ -1074,6 +1104,84 @@ body.clean-mode .exit-clean-pill:hover {
 .theme-tag {
   font-size: 10px;
   color: var(--text-muted);
+}
+
+.bgm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.bgm-style-btn {
+  padding: 9px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.bgm-style-btn strong {
+  font-size: 12px;
+}
+
+.bgm-style-btn small {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.bgm-style-btn.active {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+}
+
+.volume-row {
+  display: grid;
+  grid-template-columns: 96px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.volume-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.custom-audio-box {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.custom-audio-row {
+  display: grid;
+  grid-template-columns: 74px 56px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.btn-mini {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+
+.custom-audio-name {
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bonus-grid {

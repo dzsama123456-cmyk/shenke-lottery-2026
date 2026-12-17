@@ -9,6 +9,7 @@
   <meta property="og:description" content="新申力量 · 科创未来 · 专注制药质控，点击体验 3D 抽奖大屏演示" />
   <title>湖州申科生物 · 2026 年度盛典 3D 抽奖大屏</title>
   <link rel="stylesheet" href="styles.css" />
+  <script src="audio-engine.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -73,7 +74,12 @@
           <span>舞台设置</span>
         </button>
 
-        <button type="button" id="btn-toggle-sound" class="hud-icon-btn" title="音效开关 (快捷键 M)" aria-label="音效开关">
+        <button type="button" id="btn-toggle-bgm" class="hud-btn bgm-pill is-playing" title="背景音乐开关 / 切换">
+          <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="bgm-pill-label">史诗燃场</span>
+        </button>
+
+        <button type="button" id="btn-toggle-sound" class="hud-icon-btn" title="总音量开关 (快捷键 M)" aria-label="总音量开关">
           <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
@@ -271,6 +277,60 @@
             <span class="theme-name">鸿运红金</span>
             <span class="theme-tag">喜庆备选</span>
           </button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-title">现场音效中心（免版权燃场内置 + 支持本地 MP3）</div>
+        <div class="bgm-grid">
+          <button type="button" class="bgm-style-btn active" data-bgm-style="epic">
+            <strong>史诗荣耀</strong>
+            <small>Victory 燃场风</small>
+          </button>
+          <button type="button" class="bgm-style-btn" data-bgm-style="cyber">
+            <strong>科创电音</strong>
+            <small>星海脉动风</small>
+          </button>
+          <button type="button" class="bgm-style-btn" data-bgm-style="festive">
+            <strong>喜庆国风</strong>
+            <small>好运来欢腾风</small>
+          </button>
+        </div>
+
+        <label class="volume-row">
+          <span>背景音乐音量</span>
+          <input type="range" id="slider-bgm-vol" min="0" max="100" value="65" />
+          <strong id="val-bgm-vol" class="tabular-nums">65%</strong>
+        </label>
+        <label class="volume-row">
+          <span>抽奖特效音音量</span>
+          <input type="range" id="slider-sfx-vol" min="0" max="100" value="85" />
+          <strong id="val-sfx-vol" class="tabular-nums">85%</strong>
+        </label>
+
+        <div class="paste-actions">
+          <button type="button" id="btn-preview-spin" class="btn-secondary">试听抽奖鼓点</button>
+          <button type="button" id="btn-preview-reveal" class="btn-secondary">试听开奖礼赞+礼炮掌声</button>
+        </div>
+
+        <div class="custom-audio-box">
+          <div class="help-text">现场如需播放本地歌曲（如《Victory》《He's a Pirate》《好运来》MP3），可直接选择文件替换（仅存本地浏览器）：</div>
+          <div class="custom-audio-row">
+            <span>暖场 BGM</span>
+            <label class="btn-ghost btn-mini">上传<input type="file" accept="audio/*" data-audio-slot="bgm" hidden /></label>
+            <small id="audio-name-bgm" class="custom-audio-name">内置合成</small>
+          </div>
+          <div class="custom-audio-row">
+            <span>抽奖滚动曲</span>
+            <label class="btn-ghost btn-mini">上传<input type="file" accept="audio/*" data-audio-slot="spin" hidden /></label>
+            <small id="audio-name-spin" class="custom-audio-name">内置合成</small>
+          </div>
+          <div class="custom-audio-row">
+            <span>颁奖高潮曲</span>
+            <label class="btn-ghost btn-mini">上传<input type="file" accept="audio/*" data-audio-slot="reveal" hidden /></label>
+            <small id="audio-name-reveal" class="custom-audio-name">内置合成</small>
+          </div>
+          <button type="button" id="btn-clear-custom-audio" class="btn-ghost btn-mini">恢复全部默认内置音效</button>
         </div>
       </div>
 

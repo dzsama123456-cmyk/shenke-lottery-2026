@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="shenke-biotech">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04142E" />
+  <meta name="description" content="湖州申科生物技术股份有限公司 · 2026 年度盛典 3D 幸运抽奖大屏原型" />
+  <meta property="og:title" content="湖州申科生物 · 2026 年度盛典 3D 抽奖大屏" />
+  <meta property="og:description" content="新申力量 · 科创未来 · 专注制药质控，点击体验 3D 抽奖大屏演示" />
+  <title>湖州申科生物 · 2026 年度盛典 3D 抽奖大屏</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- 3D 星空/轨道光环背景层 -->
+  <canvas id="backdrop-canvas" aria-hidden="true"></canvas>
+
+  <!-- 3D 名片舞台容器 -->
+  <main id="stage-viewport" class="stage-viewport" aria-label="3D 抽奖舞台">
+    <div id="stage-3d" class="stage-3d"></div>
+  </main>
+
+  <!-- 庆典烟花与彩带层 -->
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- 顶部 HUD 信息与快捷控制栏 -->
+  <header class="top-hud">
+    <div class="brand-block">
+      <img src="assets/shenke-logo-white.png" alt="HZSKBIO 湖州申科" class="brand-logo" onerror="this.style.display='none'" />
+      <span class="brand-divider" aria-hidden="true"></span>
+      <div class="brand-titles">
+        <h1 id="event-title" class="event-title">2026 年度盛典 · 幸运抽奖</h1>
+        <p id="event-subtitle" class="event-subtitle">新申力量 · 科创未来 · 专注制药质控</p>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="pool-badge" title="当前可参与抽奖的在池人数">
+        <span class="pool-dot" aria-hidden="true"></span>
+        <span>候选池</span>
+        <strong id="pool-count" class="tabular-nums">120 / 120</strong>
+      </div>
+
+      <nav class="hud-actions" aria-label="舞台工具栏">
+        <button type="button" id="btn-open-winners" class="hud-btn" title="查看中奖榜">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M4 22h16" />
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+          </svg>
+          <span>中奖榜</span>
+          <span id="winners-badge-count" class="pill-count tabular-nums">0</span>
+        </button>
+
+        <button type="button" id="btn-open-roster" class="hud-btn" title="导入名单与导出结果">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>名单管理</span>
+        </button>
+
+        <button type="button" id="btn-open-settings" class="hud-btn" title="主题、奖项与规则设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </svg>
+          <span>舞台设置</span>
+        </button>
+
+        <button type="button" id="btn-toggle-sound" class="hud-icon-btn" title="音效开关 (快捷键 M)" aria-label="音效开关">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+
+        <button type="button" id="btn-clean-mode" class="hud-icon-btn" title="纯净演示模式 (快捷键 H)" aria-label="纯净演示模式">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+            <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+            <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+            <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 纯净模式下的悬浮恢复提示 -->
+  <button type="button" id="btn-exit-clean" class="exit-clean-pill" title="退出纯净演示模式 (快捷键 H)">
+    退出纯净模式 (H)
+  </button>
+
+  <!-- 底部大屏主控台 -->
+  <footer class="stage-dock">
+    <div class="dock-inner">
+      <!-- 奖项切换区 -->
+      <div class="dock-section prize-section">
+        <div class="section-label">当前抽取奖项</div>
+        <div class="prize-selector-row">
+          <select id="prize-select" class="prize-select" aria-label="选择抽奖轮次"></select>
+          <span id="prize-progress" class="prize-progress tabular-nums">余 10 / 10</span>
+        </div>
+        <div id="prize-desc" class="prize-desc">降噪耳机 / 客制化机械键盘</div>
+      </div>
+
+      <!-- 主抽奖按钮区 -->
+      <div class="dock-section cta-section">
+        <button type="button" id="btn-draw-main" class="draw-cta" data-state="IDLE">
+          <span class="draw-cta-glow" aria-hidden="true"></span>
+          <span id="draw-cta-text" class="draw-cta-label">开始抽奖</span>
+          <span id="draw-cta-hint" class="draw-cta-sub">Space 空格键控场</span>
+        </button>
+      </div>
+
+      <!-- 阵型与单次数量调节区 -->
+      <div class="dock-section controls-section">
+        <div class="control-group">
+          <span class="section-label">单次抽取</span>
+          <div class="stepper">
+            <button type="button" id="btn-batch-minus" class="stepper-btn" aria-label="减少单次抽取人数">−</button>
+            <span id="batch-count-display" class="stepper-value tabular-nums">5 名</span>
+            <button type="button" id="btn-batch-plus" class="stepper-btn" aria-label="增加单次抽取人数">+</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="section-label">3D 阵型 (1 / 2 / 3)</span>
+          <div class="formation-tabs" role="tablist" aria-label="3D 阵型切换">
+            <button type="button" class="formation-tab active" data-formation="sphere" role="tab" aria-selected="true">星球</button>
+            <button type="button" class="formation-tab" data-formation="helix" role="tab" aria-selected="false">星环</button>
+            <button type="button" class="formation-tab" data-formation="grid" role="tab" aria-selected="false">阵列</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 中奖揭晓大屏弹窗 -->
+  <section id="reveal-overlay" class="reveal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="reveal-prize-title">
+    <div class="reveal-backdrop"></div>
+    <div class="reveal-panel">
+      <div class="reveal-header">
+        <div class="reveal-eyebrow">CONGRATULATIONS · 荣耀揭晓</div>
+        <h2 id="reveal-prize-title" class="reveal-prize-title">三等奖</h2>
+        <p id="reveal-prize-subtitle" class="reveal-prize-subtitle">本轮抽取 5 名幸运伙伴</p>
+      </div>
+
+      <div id="reveal-cards-grid" class="reveal-cards-grid"></div>
+
+      <div class="reveal-footer">
+        <button type="button" id="btn-reveal-continue" class="btn-primary-large">
+          继续下一轮 / 回到舞台 (Space)
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 侧滑抽屉遮罩 -->
+  <div id="drawer-scrim" class="drawer-scrim hidden" aria-hidden="true"></div>
+
+  <!-- 抽屉 1：中奖榜 -->
+  <aside id="drawer-winners" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-winners-title">
+    <div class="drawer-header">
+      <div>
+        <h2 id="drawer-winners-title" class="drawer-title">中奖荣誉榜</h2>
+        <p class="drawer-subtitle">已本地持久化保存，刷新或断网不丢失</p>
+      </div>
+      <button type="button" class="drawer-close" data-close-drawer="drawer-winners" aria-label="关闭中奖榜">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="drawer-toolbar">
+      <button type="button" id="btn-export-winners" class="btn-secondary">导出中奖名单 CSV</button>
+      <button type="button" id="btn-reset-records" class="btn-danger-ghost">重置彩排记录</button>
+    </div>
+    <div id="winners-list-container" class="drawer-body"></div>
+  </aside>
+
+  <!-- 抽屉 2：名单导入与管理 -->
+  <aside id="drawer-roster" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-roster-title">
+    <div class="drawer-header">
+      <div>
+        <h2 id="drawer-roster-title" class="drawer-title">参会名单管理</h2>
+        <p class="drawer-subtitle">支持 CSV/TXT 导入或直接从 Excel 复制粘贴</p>
+      </div>
+      <button type="button" class="drawer-close" data-close-drawer="drawer-roster" aria-label="关闭名单管理">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div class="panel-card">
+        <div class="panel-card-title">方式一：上传 CSV / TXT 文件</div>
+        <p class="help-text">格式支持 <code>工号,姓名,部门</code> 或 <code>姓名,部门</code>（自动识别 UTF-8 / 逗号 / Tab 分隔）。</p>
+        <div class="file-actions">
+          <label class="btn-secondary file-upload-label">
+            选择文件导入
+            <input type="file" id="roster-file-input" accept=".csv,.txt" hidden />
+          </label>
+          <button type="button" id="btn-download-template" class="btn-ghost">下载示例模板</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-title">方式二：粘贴花名册文本</div>
+        <textarea id="roster-paste-input" class="paste-textarea" rows="6" placeholder="示例（每行一人，逗号或 Tab 分隔）：&#10;NO.001, 林深, 研发中心&#10;NO.002, 苏晓, 产品设计&#10;周屿, 市场增长"></textarea>
+        <div class="paste-actions">
+          <button type="button" id="btn-import-paste" class="btn-primary">覆盖导入名单</button>
+          <button type="button" id="btn-restore-demo-roster" class="btn-ghost">恢复 120 人演示名单</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <span class="panel-card-title">当前名单预览</span>
+          <span id="roster-summary-text" class="badge-muted tabular-nums">共 120 人</span>
+        </div>
+        <div id="roster-preview-list" class="roster-preview-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 抽屉 3：舞台主题、奖项与临时加奖设置 -->
+  <aside id="drawer-settings" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-settings-title">
+    <div class="drawer-header">
+      <div>
+        <h2 id="drawer-settings-title" class="drawer-title">舞台与规则设置</h2>
+        <p class="drawer-subtitle">实时切换视觉皮肤、主副标题与临时加奖</p>
+      </div>
+      <button type="button" class="drawer-close" data-close-drawer="drawer-settings" aria-label="关闭舞台设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div class="panel-card">
+        <div class="panel-card-title">大屏视觉皮肤</div>
+        <div class="theme-grid">
+          <button type="button" class="theme-card active" data-theme-pick="shenke-biotech">
+            <span class="theme-swatch swatch-shenke-biotech"></span>
+            <span class="theme-name">申科科创蓝</span>
+            <span class="theme-tag">官网主色</span>
+          </button>
+          <button type="button" class="theme-card" data-theme-pick="shenke-gala">
+            <span class="theme-swatch swatch-shenke-gala"></span>
+            <span class="theme-name">申科蓝金盛典</span>
+            <span class="theme-tag">蓝青配金</span>
+          </button>
+          <button type="button" class="theme-card" data-theme-pick="crimson-gold">
+            <span class="theme-swatch swatch-crimson"></span>
+            <span class="theme-name">鸿运红金</span>
+            <span class="theme-tag">喜庆备选</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-title">大屏标题定制</div>
+        <label class="field-label">
+          主标题
+          <input type="text" id="input-event-title" class="text-input" maxlength="40" />
+        </label>
+        <label class="field-label">
+          副标题 / 标语
+          <input type="text" id="input-event-subtitle" class="text-input" maxlength="60" />
+        </label>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-title">抽奖公平性规则</div>
+        <label class="switch-row">
+          <span>
+            <strong>多轮自动去重</strong>
+            <small class="help-text">开启后已中奖人员不会重复进入后续轮次</small>
+          </span>
+          <input type="checkbox" id="toggle-no-repeat" checked />
+        </label>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-title">现场临时加奖</div>
+        <p class="help-text">老板现场临时加码？填好奖项立即加入轮次。</p>
+        <div class="bonus-grid">
+          <input type="text" id="bonus-name" class="text-input" placeholder="奖项名称，如：老板阳光普照奖" maxlength="24" />
+          <input type="text" id="bonus-gift" class="text-input" placeholder="奖品描述，如：现金红包 ¥1000" maxlength="36" />
+          <div class="bonus-nums">
+            <label class="field-label">
+              总名额
+              <input type="number" id="bonus-total" class="text-input" value="5" min="1" max="200" />
+            </label>
+            <label class="field-label">
+              每次抽
+              <input type="number" id="bonus-batch" class="text-input" value="5" min="1" max="50" />
+            </label>
+          </div>
+          <button type="button" id="btn-add-bonus" class="btn-primary">添加到抽奖轮次</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-title">大屏快捷键速查</div>
+        <div class="shortcut-list">
+          <div><kbd>Space</kbd><span>开始 / 停止抽奖 / 关闭揭晓页</span></div>
+          <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd><span>切换 星球 / 星环 / 阵列</span></div>
+          <div><kbd>H</kbd><span>纯净演示模式（隐藏顶部与操作栏）</span></div>
+          <div><kbd>M</kbd><span>静音 / 开启音效</span></div>
+          <div><kbd>Esc</kbd><span>关闭当前弹窗或抽屉</span></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 轻量消息提示 -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
